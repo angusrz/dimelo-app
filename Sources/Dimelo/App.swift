@@ -8,27 +8,68 @@ final class PanelFlotante: NSPanel {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     let modelo = Modelo()
     var panel: PanelFlotante!
     var burbuja: PanelFlotante!
     var item: NSStatusItem!
     var itemServidores: NSMenuItem!
     var itemDictar: NSMenuItem!
+    var itemBurbuja: NSMenuItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        armarMenuPrincipal()
         armarPanel()
         armarMenu()
-        modelo.alCambiarEstado = { [weak self] in self?.actualizarIcono() }
+        modelo.alCambiarEstado = { [weak self] in
+            guard let self else { return }
+            self.actualizarIcono()
+            // Sin botón flotante, al grabar se ve la ventana con el texto en vivo.
+            if self.modelo.grabando && !self.modelo.botonFlotante { self.mostrarPanel() }
+        }
+        modelo.alCambiarBoton = { [weak self] in self?.actualizarBurbuja() }
         actualizarIcono()
 
         Atajos.registrar(tecla: kVK_ANSI_D, modificadores: cmdKey | shiftKey) { [weak self] in self?.modelo.alternar() }
         modelo.alGuardarNota = { [weak self] in self?.mostrarPanel() }
         armarBurbuja()
+        mostrarPanel()
     }
+
+    /// Clic en el ícono del Dock: vuelve la ventana.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        mostrarPanel()
+        return false
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        itemServidores.state = modelo.servidoresApple ? .on : .off
+        itemBurbuja.state = modelo.botonFlotante ? .on : .off
+    }
+
+    // Minimizar o cerrar la ventana deja de escuchar.
+    func windowWillMiniaturize(_ notification: Notification) { modelo.parar(abrir: false) }
+    func windowWillClose(_ notification: Notification) { modelo.parar(abrir: false) }
 
     func applicationWillTerminate(_ notification: Notification) {
         modelo.parar()
+    }
+
+    private func armarMenuPrincipal() {
+        let barra = NSMenu()
+        func agregar(_ titulo: String, _ entradas: [(String, Selector, String)]) {
+            let m = NSMenu(title: titulo)
+            for (t, a, k) in entradas { m.addItem(withTitle: t, action: a, keyEquivalent: k) }
+            let i = NSMenuItem()
+            i.submenu = m
+            barra.addItem(i)
+        }
+        agregar("Dímelo", [("Salir de Dímelo", #selector(NSApplication.terminate(_:)), "q")])
+        agregar("Edición", [("Cortar", #selector(NSText.cut(_:)), "x"), ("Copiar", #selector(NSText.copy(_:)), "c"),
+                            ("Pegar", #selector(NSText.paste(_:)), "v"), ("Seleccionar todo", #selector(NSText.selectAll(_:)), "a")])
+        agregar("Ventana", [("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
+                            ("Cerrar", #selector(NSWindow.performClose(_:)), "w")])
+        NSApp.mainMenu = barra
     }
 
     // MARK: - Panel
@@ -36,18 +77,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func armarPanel() {
         let p = PanelFlotante(
             contentRect: NSRect(x: 0, y: 0, width: 340, height: 460),
-            styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel, .utilityWindow],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .nonactivatingPanel],
             backing: .buffered, defer: false)
         p.title = "Dímelo"
-        p.titleVisibility = .hidden
-        p.titlebarAppearsTransparent = true
         p.isFloatingPanel = true
         p.level = .floating
         p.hidesOnDeactivate = false
-        p.isMovableByWindowBackground = true
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.contentView = NSHostingView(rootView: PanelView(m: modelo, minimizar: { [weak self] in self?.panel.orderOut(nil) }))
+        let contenido = NSHostingView(rootView: PanelView(m: modelo))
+        contenido.sizingOptions = []   // que el contenido no fije el tamaño de la ventana
+        p.contentView = contenido
+        p.contentMinSize = NSSize(width: 320, height: 300)
+        p.delegate = self
         p.setFrameAutosaveName("PanelDimelo")
         if !p.setFrameUsingName("PanelDimelo"), let pantalla = NSScreen.main {
             let f = pantalla.visibleFrame
@@ -56,10 +98,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel = p
     }
 
-    func mostrarPanel() { panel.orderFrontRegardless() }
+    private func actualizarBurbuja() {
+        itemBurbuja?.state = modelo.botonFlotante ? .on : .off
+        modelo.botonFlotante ? burbuja.orderFrontRegardless() : burbuja.orderOut(nil)
+    }
+
+    func mostrarPanel() {
+        if panel.isMiniaturized { panel.deminiaturize(nil) }
+        panel.orderFrontRegardless()
+    }
 
     func alternarPanel() {
-        panel.isVisible ? panel.orderOut(nil) : mostrarPanel()
+        panel.isVisible ? panel.performClose(nil) : mostrarPanel()
     }
 
     // MARK: - Botón flotante
@@ -91,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             p.setFrameOrigin(NSPoint(x: f.maxX - lado - 24, y: f.minY + 24))
         }
         burbuja = p
-        p.orderFrontRegardless()
+        actualizarBurbuja()
     }
 
     // MARK: - Barra de menú
@@ -103,11 +153,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Copiar todo", action: #selector(copiar), keyEquivalent: "")
         menu.addItem(withTitle: "Mostrar u ocultar la lista", action: #selector(panelMenu), keyEquivalent: "")
         menu.addItem(withTitle: "Vaciar historial…", action: #selector(vaciar), keyEquivalent: "")
+        itemBurbuja = menu.addItem(withTitle: "Botón flotante", action: #selector(boton), keyEquivalent: "")
         menu.addItem(.separator())
         itemServidores = menu.addItem(withTitle: "Usar servidores de Apple (más preciso)", action: #selector(servidores), keyEquivalent: "")
-        itemServidores.state = modelo.usarServidoresDeApple ? .on : .off
+        itemServidores.state = modelo.servidoresApple ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Salir de Dímelo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.delegate = self
         for i in menu.items where i.action != #selector(NSApplication.terminate(_:)) { i.target = self }
         item.menu = menu
     }
@@ -122,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dictar() { modelo.alternar() }
+    @objc private func boton() { modelo.botonFlotante.toggle() }
     @objc private func copiar() { modelo.copiarTodo() }
     @objc private func panelMenu() { alternarPanel() }
     @objc private func vaciar() {
@@ -134,8 +187,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if alerta.runModal() == .alertSecondButtonReturn { modelo.vaciar() }
     }
     @objc private func servidores() {
-        modelo.usarServidoresDeApple.toggle()
-        itemServidores.state = modelo.usarServidoresDeApple ? .on : .off
+        modelo.servidoresApple.toggle()
+        itemServidores.state = modelo.servidoresApple ? .on : .off
     }
 }
 
@@ -146,7 +199,7 @@ struct DimeloApp {
         let app = NSApplication.shared
         let delegado = AppDelegate()
         app.delegate = delegado
-        app.setActivationPolicy(.accessory)
+        app.setActivationPolicy(.regular)   // ícono en el Dock, para volver después de minimizar
         app.run()
     }
 }

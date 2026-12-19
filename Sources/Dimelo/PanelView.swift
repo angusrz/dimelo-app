@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PanelView: View {
     @Bindable var m: Modelo
-    var minimizar: () -> Void = {}
     @State private var confirmarVaciado = false
 
     var body: some View {
@@ -13,7 +12,7 @@ struct PanelView: View {
             Divider()
             pie
         }
-        .frame(minWidth: 320, minHeight: 380)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var encabezado: some View {
@@ -26,8 +25,6 @@ struct PanelView: View {
             Spacer()
             Button(m.grabando ? "Parar" : "Grabar") { m.alternar() }
             Text("⌘⇧D").font(.system(size: 11)).foregroundStyle(.secondary)
-            Button { minimizar() } label: { Image(systemName: "minus") }
-                .help("Minimizar: queda solo el botón flotante")
         }
         .padding(12)
     }
@@ -37,7 +34,7 @@ struct PanelView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if m.notas.isEmpty && m.parcial.isEmpty {
-                        Text("Tocá el botón del micrófono (o ⌘⇧D) y empezá a hablar. Volvé a tocarlo para parar. Cada grabación queda guardada acá.")
+                        Text("Tocá Grabar (o ⌘⇧D) y empezá a hablar. Volvé a tocarlo para parar. Cada grabación queda guardada acá.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
@@ -96,6 +93,9 @@ struct PanelView: View {
 
     private var pie: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Toggle("Mayor precisión (usa los servidores de Apple)", isOn: $m.servidoresApple)
+                .help("Se aplica desde la próxima grabación. Tu audio viaja a Apple.")
+            Toggle("Botón flotante", isOn: $m.botonFlotante)
             if !m.aviso.isEmpty {
                 Text(m.aviso).font(.system(size: 11)).foregroundStyle(.red)
             }

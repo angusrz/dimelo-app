@@ -15,11 +15,13 @@ final class Modelo {
     var grabando = false
     var aviso = ""
     var copiado = false
-
-    var usarServidoresDeApple: Bool {
-        get { UserDefaults.standard.bool(forKey: "servidoresApple") }
-        set { UserDefaults.standard.set(newValue, forKey: "servidoresApple"); dictado.usarServidoresDeApple = newValue }
+    var botonFlotante = UserDefaults.standard.bool(forKey: "botonFlotante") {
+        didSet { UserDefaults.standard.set(botonFlotante, forKey: "botonFlotante"); alCambiarBoton?() }
     }
+    var servidoresApple = UserDefaults.standard.bool(forKey: "servidoresApple") {
+        didSet { UserDefaults.standard.set(servidoresApple, forKey: "servidoresApple"); dictado.usarServidoresDeApple = servidoresApple }
+    }
+    @ObservationIgnored var alCambiarBoton: (() -> Void)?
 
     /// Lo llama la app para actualizar el ícono de la barra de menú.
     @ObservationIgnored var alCambiarEstado: (() -> Void)?
@@ -29,6 +31,7 @@ final class Modelo {
 
     @ObservationIgnored private let dictado = Dictado()
     @ObservationIgnored private var notaActual: UUID?
+    @ObservationIgnored private var abrirAlGuardar = true
 
     init() {
         cargar()
@@ -63,11 +66,12 @@ final class Modelo {
         Task { await dictado.iniciar() }
     }
 
-    func parar() {
+    func parar(abrir: Bool = true) {
         guard grabando else { return }
         grabando = false
         alCambiarEstado?()
         NSSound(named: "Pop")?.play()
+        abrirAlGuardar = abrir
         dictado.parar()
     }
 
@@ -93,7 +97,8 @@ final class Modelo {
         let habiaNota = notaActual != nil
         notaActual = nil
         actualizarParcial("")
-        if habiaNota { alGuardarNota?() }
+        if habiaNota && abrirAlGuardar { alGuardarNota?() }
+        abrirAlGuardar = true
     }
 
     // MARK: - Lista
