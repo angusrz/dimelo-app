@@ -28,17 +28,14 @@ final class Modelo {
     @ObservationIgnored var alGuardarNota: (() -> Void)?
 
     @ObservationIgnored private let dictado = Dictado()
-    @ObservationIgnored private var acumulado: [String] = []
+    @ObservationIgnored private var notaActual: UUID?
 
     init() {
         cargar()
         recuperarBorrador()
         dictado.usarServidoresDeApple = UserDefaults.standard.bool(forKey: "servidoresApple")
         dictado.alParcial = { [weak self] t in self?.actualizarParcial(t) }
-        dictado.alTramo = { [weak self] t in
-            self?.acumulado.append(t)
-            self?.actualizarParcial("")
-        }
+        dictado.alTramo = { [weak self] t in self?.agregarTramo(t) }
         dictado.alTerminar = { [weak self] in self?.terminarNota() }
         dictado.alError = { [weak self] m in
             self?.aviso = m
@@ -59,7 +56,7 @@ final class Modelo {
         aviso = ""
         copiado = false
         dictado.cerrarPendiente()
-        acumulado = []
+        notaActual = nil
         grabando = true
         alCambiarEstado?()
         NSSound(named: "Tink")?.play()
@@ -75,21 +72,28 @@ final class Modelo {
     }
 
     private func actualizarParcial(_ t: String) {
-        parcial = (acumulado + [t]).filter { !$0.isEmpty }.joined(separator: " ")
+        parcial = t
         // Borrador en disco, por si la app se cierra en medio de un dictado.
-        UserDefaults.standard.set(parcial, forKey: "borrador")
+        UserDefaults.standard.set(t, forKey: "borrador")
+    }
+
+    /// Cada tramo se guarda apenas llega; mientras dictás se suman a la misma nota.
+    private func agregarTramo(_ texto: String) {
+        if let id = notaActual, let i = notas.firstIndex(where: { $0.id == id }) {
+            notas[i].texto += " " + texto
+        } else {
+            let n = Nota(texto: texto)
+            notas.append(n)
+            notaActual = n.id
+        }
+        actualizarParcial("")
     }
 
     private func terminarNota() {
-        // Si todavía no llegó el texto final, `parcial` es lo último que se escuchó.
-        let final = acumulado.joined(separator: " ")
-        let texto = (final.isEmpty ? parcial : final).trimmingCharacters(in: .whitespacesAndNewlines)
-        acumulado = []
-        parcial = ""
-        UserDefaults.standard.removeObject(forKey: "borrador")
-        guard !texto.isEmpty else { return }
-        notas.append(Nota(texto: texto))
-        alGuardarNota?()
+        let habiaNota = notaActual != nil
+        notaActual = nil
+        actualizarParcial("")
+        if habiaNota { alGuardarNota?() }
     }
 
     // MARK: - Lista

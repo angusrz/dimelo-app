@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         modelo.alCambiarEstado = { [weak self] in self?.actualizarIcono() }
         actualizarIcono()
 
-        Atajos.registrar(tecla: kVK_Space, modificadores: optionKey) { [weak self] in self?.modelo.alternar() }
+        Atajos.registrar(tecla: kVK_ANSI_D, modificadores: cmdKey | shiftKey) { [weak self] in self?.modelo.alternar() }
         modelo.alGuardarNota = { [weak self] in self?.mostrarPanel() }
         armarBurbuja()
     }
@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Botón flotante
 
     private func armarBurbuja() {
-        let lado: CGFloat = 60
+        let lado: CGFloat = 80
         let p = PanelFlotante(contentRect: NSRect(x: 0, y: 0, width: lado, height: lado),
                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isFloatingPanel = true
@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         vista.addSubview(dibujo)
         vista.alTocar = { [weak self] in self?.modelo.alternar() }
         vista.menu = item.menu
-        vista.toolTip = "Clic: grabar o parar (Option + Espacio). Arrastrar: mover. Clic derecho: menú."
+        vista.toolTip = "Clic: grabar o parar (⌘⇧D). Arrastrar: mover. Clic derecho: menú."
         p.contentView = vista
 
         if !p.setFrameUsingName("BurbujaDimelo"), let pantalla = NSScreen.main {
@@ -99,7 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func armarMenu() {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
-        itemDictar = menu.addItem(withTitle: "Grabar  (Option + Espacio)", action: #selector(dictar), keyEquivalent: "")
+        itemDictar = menu.addItem(withTitle: "Grabar  (⌘⇧D)", action: #selector(dictar), keyEquivalent: "")
         menu.addItem(withTitle: "Copiar todo", action: #selector(copiar), keyEquivalent: "")
         menu.addItem(withTitle: "Mostrar u ocultar la lista", action: #selector(panelMenu), keyEquivalent: "")
         menu.addItem(withTitle: "Vaciar historial…", action: #selector(vaciar), keyEquivalent: "")
@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         img?.isTemplate = !modelo.grabando
         item.button?.image = img
         item.button?.contentTintColor = modelo.grabando ? .systemRed : nil
-        itemDictar?.title = modelo.grabando ? "Parar  (Option + Espacio)" : "Grabar  (Option + Espacio)"
+        itemDictar?.title = modelo.grabando ? "Parar  (⌘⇧D)" : "Grabar  (⌘⇧D)"
     }
 
     @objc private func dictar() { modelo.alternar() }

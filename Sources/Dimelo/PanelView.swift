@@ -25,7 +25,7 @@ struct PanelView: View {
                 .font(.system(size: 13, weight: .semibold))
             Spacer()
             Button(m.grabando ? "Parar" : "Grabar") { m.alternar() }
-            Text("Option + Espacio").font(.system(size: 11)).foregroundStyle(.secondary)
+            Text("⌘⇧D").font(.system(size: 11)).foregroundStyle(.secondary)
             Button { minimizar() } label: { Image(systemName: "minus") }
                 .help("Minimizar: queda solo el botón flotante")
         }
@@ -37,7 +37,7 @@ struct PanelView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if m.notas.isEmpty && m.parcial.isEmpty {
-                        Text("Tocá el botón del micrófono (o Option + Espacio) y empezá a hablar. Volvé a tocarlo para parar. Cada grabación queda guardada acá.")
+                        Text("Tocá el botón del micrófono (o ⌘⇧D) y empezá a hablar. Volvé a tocarlo para parar. Cada grabación queda guardada acá.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
