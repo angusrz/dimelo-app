@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PanelView: View {
     @Bindable var m: Modelo
+    var minimizar: () -> Void = {}
     @State private var confirmarVaciado = false
 
     var body: some View {
@@ -25,6 +26,8 @@ struct PanelView: View {
             Spacer()
             Button(m.grabando ? "Parar" : "Grabar") { m.alternar() }
             Text("⌘⇧D").font(.system(size: 11)).foregroundStyle(.secondary)
+            Button { minimizar() } label: { Label("Minimizar", systemImage: "minus") }
+                .help("Deja de escuchar y va al Dock")
         }
         .padding(12)
     }

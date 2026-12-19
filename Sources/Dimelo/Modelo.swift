@@ -18,7 +18,8 @@ final class Modelo {
     var botonFlotante = UserDefaults.standard.bool(forKey: "botonFlotante") {
         didSet { UserDefaults.standard.set(botonFlotante, forKey: "botonFlotante"); alCambiarBoton?() }
     }
-    var servidoresApple = UserDefaults.standard.bool(forKey: "servidoresApple") {
+    // Activado por defecto: es bastante más preciso que el reconocimiento dentro de la Mac.
+    var servidoresApple = UserDefaults.standard.object(forKey: "servidoresApple") as? Bool ?? true {
         didSet { UserDefaults.standard.set(servidoresApple, forKey: "servidoresApple"); dictado.usarServidoresDeApple = servidoresApple }
     }
     @ObservationIgnored var alCambiarBoton: (() -> Void)?
@@ -36,7 +37,7 @@ final class Modelo {
     init() {
         cargar()
         recuperarBorrador()
-        dictado.usarServidoresDeApple = UserDefaults.standard.bool(forKey: "servidoresApple")
+        dictado.usarServidoresDeApple = servidoresApple
         dictado.alParcial = { [weak self] t in self?.actualizarParcial(t) }
         dictado.alTramo = { [weak self] t in self?.agregarTramo(t) }
         dictado.alTerminar = { [weak self] in self?.terminarNota() }
