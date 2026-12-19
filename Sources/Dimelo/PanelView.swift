@@ -1,92 +1,63 @@
 import SwiftUI
 
+/// Ventana minimalista: casi todo es texto, con una barra chica abajo.
 struct PanelView: View {
     @Bindable var m: Modelo
-    var minimizar: () -> Void = {}
     @State private var confirmarVaciado = false
+    @State private var notaSenalada: Nota.ID?
 
     var body: some View {
         VStack(spacing: 0) {
-            encabezado
-            Divider()
             lista
-            Divider()
-            pie
+            Divider().opacity(0.5)
+            barra
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var encabezado: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(m.grabando ? Color.red : Color.secondary.opacity(0.4))
-                .frame(width: 10, height: 10)
-            Text(m.grabando ? "Escuchando…" : "Dímelo")
-                .font(.system(size: 13, weight: .semibold))
-            Spacer()
-            Button(m.grabando ? "Parar" : "Grabar") { m.alternar() }
-            Text("⌘⇧D").font(.system(size: 11)).foregroundStyle(.secondary)
-            Button { minimizar() } label: { Label("Minimizar", systemImage: "minus") }
-                .help("Esconde la ventana. Si estás grabando, sigue grabando.")
-        }
-        .padding(12)
     }
 
     private var lista: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 14) {
                     if m.notas.isEmpty && m.parcial.isEmpty {
-                        Text("Tocá Grabar (o ⌘⇧D) y empezá a hablar. Volvé a tocarlo para parar. Cada grabación queda guardada acá.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 4)
+                        Text("Tocá el micrófono y empezá a hablar.")
+                            .font(.system(size: 14))
+                            .foregroundStyle(.tertiary)
                     }
                     ForEach($m.notas) { $nota in
                         HStack(alignment: .top, spacing: 8) {
-                            Text("\((m.notas.firstIndex(where: { $0.id == nota.id }) ?? 0) + 1).")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 22, alignment: .trailing)
-                            VStack(alignment: .leading, spacing: 2) {
-                                if let fecha = nota.fecha {
-                                    Text(fecha.formatted(date: .abbreviated, time: .shortened))
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(.secondary)
-                                }
-                                TextField("", text: $nota.texto, axis: .vertical)
-                                    .textFieldStyle(.plain)
-                                    .font(.system(size: 13))
+                            TextField("", text: $nota.texto, axis: .vertical)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 15))
+                                .lineSpacing(3)
+                            // Los botones de cada nota aparecen al pasar el mouse.
+                            HStack(spacing: 8) {
+                                icono("doc.on.doc", "Copiar esta nota") { m.copiar(nota.texto) }
+                                icono("xmark", "Borrar esta nota") { m.borrar(nota) }
                             }
-                            Button { m.copiar(nota.texto) } label: {
-                                Image(systemName: "doc.on.doc").font(.system(size: 10))
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.secondary)
-                            .help("Copiar esta nota")
-                            Button { m.borrar(nota) } label: {
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.secondary)
-                            .help("Borrar esta nota")
+                            .opacity(notaSenalada == nota.id ? 1 : 0)
                         }
+                        .contentShape(Rectangle())
+                        .onHover { dentro in
+                            if dentro { notaSenalada = nota.id } else if notaSenalada == nota.id { notaSenalada = nil }
+                        }
+                        .help(nota.fecha?.formatted(date: .abbreviated, time: .shortened) ?? "")
                         .id(nota.id)
                     }
                     if !m.parcial.isEmpty {
                         Text(m.parcial)
-                            .font(.system(size: 13))
+                            .font(.system(size: 15))
+                            .lineSpacing(3)
                             .foregroundStyle(.secondary)
-                            .padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
                             .id("parcial")
                     }
                 }
-                .padding(12)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .onChange(of: m.notas.count) { _, _ in
-                if let ultima = m.notas.last { withAnimation { proxy.scrollTo(ultima.id, anchor: .bottom) } }
+            .onChange(of: m.notas.last?.texto) { _, _ in
+                if let ultima = m.notas.last, m.grabando { proxy.scrollTo(ultima.id, anchor: .bottom) }
             }
             .onChange(of: m.parcial) { _, nuevo in
                 if !nuevo.isEmpty { proxy.scrollTo("parcial", anchor: .bottom) }
@@ -94,26 +65,44 @@ struct PanelView: View {
         }
     }
 
-    private var pie: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Mayor precisión (usa los servidores de Apple)", isOn: $m.servidoresApple)
-                .help("Se aplica desde la próxima grabación. Tu audio viaja a Apple.")
-            Toggle("Botón flotante", isOn: $m.botonFlotante)
-            if !m.aviso.isEmpty {
-                Text(m.aviso).font(.system(size: 11)).foregroundStyle(.red)
+    private var barra: some View {
+        HStack(spacing: 10) {
+            Button { m.alternar() } label: {
+                Image(systemName: m.grabando ? "stop.fill" : "mic.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(m.grabando ? Color.red : Color(white: 0.3)))
             }
-            HStack {
-                Button(m.copiado ? "¡Copiado!" : "Copiar todo") { m.copiarTodo() }
-                    .buttonStyle(.borderedProminent)
-                Spacer()
-                Button("Vaciar") { confirmarVaciado = true }
-                    .disabled(m.notas.isEmpty)
-                    .confirmationDialog("¿Borrar todo el historial?", isPresented: $confirmarVaciado) {
-                        Button("Borrar", role: .destructive) { m.vaciar() }
-                        Button("Cancelar", role: .cancel) {}
-                    }
-            }
+            .buttonStyle(.plain)
+            .help("Grabar o parar (⌘⇧D)")
+
+            Text(m.aviso.isEmpty ? (m.grabando ? "Escuchando…" : "⌘⇧D") : m.aviso)
+                .font(.system(size: 11))
+                .foregroundStyle(m.aviso.isEmpty ? Color.secondary : Color.red)
+                .lineLimit(2)
+            Spacer()
+            icono(m.copiado ? "checkmark" : "doc.on.doc", "Copiar todo", tamano: 14) { m.copiarTodo() }
+            icono("trash", "Borrar el historial", tamano: 14) { confirmarVaciado = true }
+                .disabled(m.notas.isEmpty)
+                .confirmationDialog("¿Borrar todo el historial?", isPresented: $confirmarVaciado) {
+                    Button("Borrar", role: .destructive) { m.vaciar() }
+                    Button("Cancelar", role: .cancel) {}
+                }
         }
-        .padding(12)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+
+    private func icono(_ nombre: String, _ ayuda: String, tamano: CGFloat = 11, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Image(systemName: nombre)
+                .font(.system(size: tamano))
+                .frame(width: tamano + 10, height: tamano + 10)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help(ayuda)
     }
 }

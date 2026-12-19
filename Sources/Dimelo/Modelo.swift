@@ -15,14 +15,10 @@ final class Modelo {
     var grabando = false
     var aviso = ""
     var copiado = false
-    var botonFlotante = UserDefaults.standard.bool(forKey: "botonFlotante") {
-        didSet { UserDefaults.standard.set(botonFlotante, forKey: "botonFlotante"); alCambiarBoton?() }
-    }
     // Activado por defecto: es bastante más preciso que el reconocimiento dentro de la Mac.
     var servidoresApple = UserDefaults.standard.object(forKey: "servidoresApple") as? Bool ?? true {
         didSet { UserDefaults.standard.set(servidoresApple, forKey: "servidoresApple"); dictado.usarServidoresDeApple = servidoresApple }
     }
-    @ObservationIgnored var alCambiarBoton: (() -> Void)?
 
     /// Lo llama la app para actualizar el ícono de la barra de menú.
     @ObservationIgnored var alCambiarEstado: (() -> Void)?
