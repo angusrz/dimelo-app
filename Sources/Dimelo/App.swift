@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         modelo.alCambiarEstado = { [weak self] in
             guard let self else { return }
             self.actualizarIcono()
+            // Al grabar se abre la ventana: lo dictado va primero. Si la escondés, queda el micrófono.
+            if self.modelo.grabando { self.mostrarPanel() }
         }
         actualizarIcono()
 
