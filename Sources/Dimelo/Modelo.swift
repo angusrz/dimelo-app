@@ -4,13 +4,14 @@ import Observation
 struct Nota: Identifiable, Codable, Equatable {
     var id = UUID()
     var texto: String
+    var fecha: Date? = Date()
 }
 
 @MainActor
 @Observable
 final class Modelo {
     var notas: [Nota] = [] { didSet { guardar() } }
-    var parcial = ""
+    var parcial = ""   // lo dictado en la grabación en curso
     var grabando = false
     var aviso = ""
     var copiado = false
@@ -23,18 +24,26 @@ final class Modelo {
     /// Lo llama la app para actualizar el ícono de la barra de menú.
     @ObservationIgnored var alCambiarEstado: (() -> Void)?
 
+    /// Se llama cuando una grabación termina y queda guardada.
+    @ObservationIgnored var alGuardarNota: (() -> Void)?
+
     @ObservationIgnored private let dictado = Dictado()
     @ObservationIgnored private var acumulado: [String] = []
 
     init() {
         cargar()
+        recuperarBorrador()
         dictado.usarServidoresDeApple = UserDefaults.standard.bool(forKey: "servidoresApple")
-        dictado.alParcial = { [weak self] t in self?.parcial = t }
-        dictado.alTramo = { [weak self] t in self?.acumulado.append(t) }
+        dictado.alParcial = { [weak self] t in self?.actualizarParcial(t) }
+        dictado.alTramo = { [weak self] t in
+            self?.acumulado.append(t)
+            self?.actualizarParcial("")
+        }
         dictado.alTerminar = { [weak self] in self?.terminarNota() }
         dictado.alError = { [weak self] m in
             self?.aviso = m
             self?.grabando = false
+            self?.terminarNota()
             self?.alCambiarEstado?()
         }
     }
@@ -49,6 +58,7 @@ final class Modelo {
         guard !grabando else { return }
         aviso = ""
         copiado = false
+        dictado.cerrarPendiente()
         acumulado = []
         grabando = true
         alCambiarEstado?()
@@ -64,11 +74,22 @@ final class Modelo {
         dictado.parar()
     }
 
+    private func actualizarParcial(_ t: String) {
+        parcial = (acumulado + [t]).filter { !$0.isEmpty }.joined(separator: " ")
+        // Borrador en disco, por si la app se cierra en medio de un dictado.
+        UserDefaults.standard.set(parcial, forKey: "borrador")
+    }
+
     private func terminarNota() {
-        let texto = acumulado.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        // Si todavía no llegó el texto final, `parcial` es lo último que se escuchó.
+        let final = acumulado.joined(separator: " ")
+        let texto = (final.isEmpty ? parcial : final).trimmingCharacters(in: .whitespacesAndNewlines)
         acumulado = []
         parcial = ""
-        if !texto.isEmpty { notas.append(Nota(texto: texto)) }
+        UserDefaults.standard.removeObject(forKey: "borrador")
+        guard !texto.isEmpty else { return }
+        notas.append(Nota(texto: texto))
+        alGuardarNota?()
     }
 
     // MARK: - Lista
@@ -86,6 +107,10 @@ final class Modelo {
     func copiarTodo() {
         let texto = textoParaCopiar
         guard !texto.isEmpty else { aviso = "No hay nada para copiar todavía."; return }
+        copiar(texto)
+    }
+
+    func copiar(_ texto: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(texto, forType: .string)
         aviso = ""
@@ -124,5 +149,11 @@ final class Modelo {
         guard let datos = try? Data(contentsOf: archivo),
               let n = try? JSONDecoder().decode([Nota].self, from: datos) else { return }
         notas = n
+    }
+
+    private func recuperarBorrador() {
+        guard let t = UserDefaults.standard.string(forKey: "borrador"), !t.isEmpty else { return }
+        notas.append(Nota(texto: t))
+        UserDefaults.standard.removeObject(forKey: "borrador")
     }
 }

@@ -35,10 +35,12 @@ enum Auxiliar {
     static func lanzar(
         _ reconocedor: SFSpeechRecognizer,
         pedido: SFSpeechAudioBufferRecognitionRequest,
-        alResultado: @escaping @Sendable (String?, Bool, Error?) -> Void
+        alResultado: @escaping @Sendable (String?, Bool, Bool, Error?) -> Void
     ) -> SFSpeechRecognitionTask {
         reconocedor.recognitionTask(with: pedido) { resultado, error in
-            alResultado(resultado?.bestTranscription.formattedString, resultado?.isFinal ?? false, error)
+            alResultado(resultado?.bestTranscription.formattedString,
+                        resultado?.speechRecognitionMetadata != nil,
+                        resultado?.isFinal ?? false, error)
         }
     }
 }
@@ -61,7 +63,9 @@ final class Dictado {
     private var tarea: SFSpeechRecognitionTask?
     private var activo = false
     private var esperandoFinal = false
-    private var ultimoTexto = ""
+    private var tramos = Tramos()
+    private var inicioTarea = Date()
+    private var cancelado = false
     private var generacion = 0
     private var fallosSeguidos = 0
 
@@ -76,7 +80,8 @@ final class Dictado {
     var grabando: Bool { activo }
 
     func iniciar() async {
-        guard await permisos() else { return }
+        cancelado = false
+        guard await permisos(), !cancelado, !activo else { return }
         guard let r = elegirReconocedor() else {
             alError?("No encontré un reconocimiento de voz en español disponible en esta Mac.")
             return
@@ -84,7 +89,6 @@ final class Dictado {
         reconocedor = r
         activo = true
         fallosSeguidos = 0
-        ultimoTexto = ""
         do {
             try Auxiliar.instalarMicrofono(engine, puente: puente)
         } catch {
@@ -95,8 +99,14 @@ final class Dictado {
         nuevaTarea()
     }
 
+    /// Si quedó un dictado anterior esperando el resultado final, lo guarda ya.
+    func cerrarPendiente() {
+        if esperandoFinal { cerrarTramo(texto: tramos.texto) }
+    }
+
     func parar() {
-        guard activo else { return }
+        cancelado = true
+        guard activo else { alTerminar?(); return }
         activo = false
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
@@ -107,7 +117,7 @@ final class Dictado {
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             guard let self, self.generacion == gen, self.esperandoFinal else { return }
-            self.cerrarTramo(texto: self.ultimoTexto)
+            self.cerrarTramo(texto: self.tramos.texto)
         }
     }
 
@@ -148,48 +158,57 @@ final class Dictado {
         if !usarServidoresDeApple && r.supportsOnDeviceRecognition {
             pedido.requiresOnDeviceRecognition = true
         }
-        ultimoTexto = ""
+        tramos = Tramos()
+        inicioTarea = Date()
         puente.poner(pedido)
-        tarea = Auxiliar.lanzar(r, pedido: pedido) { [weak self] texto, fin, error in
+        tarea = Auxiliar.lanzar(r, pedido: pedido) { [weak self] texto, cierra, fin, error in
             Task { @MainActor in
-                self?.recibir(gen: gen, texto: texto, fin: fin, error: error)
+                self?.recibir(gen: gen, texto: texto, cierra: cierra, fin: fin, error: error)
             }
         }
     }
 
-    private func recibir(gen: Int, texto: String?, fin: Bool, error: Error?) {
+    private func recibir(gen: Int, texto: String?, cierra: Bool, fin: Bool, error: Error?) {
         guard gen == generacion else { return }
         if let t = texto, !t.isEmpty {
-            ultimoTexto = t
+            tramos.recibir(t, cierraFrase: cierra)
             fallosSeguidos = 0
-            alParcial?(t)
+            alParcial?(tramos.texto)
         }
         guard fin || error != nil else { return }
-        cerrarTramo(texto: texto ?? ultimoTexto)
+        cerrarTramo(texto: tramos.texto)
     }
 
     private func cerrarTramo(texto: String) {
         generacion += 1   // ignora lo que llegue tarde de la tarea anterior
         tarea?.cancel()
         tarea = nil
+        tramos = Tramos()
         let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)
         if !limpio.isEmpty { alTramo?(limpio) }
         alParcial?("")
-        ultimoTexto = ""
-        if activo {
-            if limpio.isEmpty {
-                fallosSeguidos += 1
-                if fallosSeguidos > 6 {
-                    parar()
-                    alError?("El reconocimiento de voz no responde. Probá de nuevo.")
-                    return
-                }
-            }
-            nuevaTarea()
-        } else {
+        guard activo else {
             esperandoFinal = false
             puente.poner(nil)
             alTerminar?()
+            return
+        }
+        // El silencio no corta el dictado. Solo nos rendimos si falla al instante muchas veces seguidas.
+        if limpio.isEmpty && Date().timeIntervalSince(inicioTarea) < 1 {
+            fallosSeguidos += 1
+            if fallosSeguidos > 10 {
+                parar()
+                alError?("El reconocimiento de voz no responde. Probá de nuevo.")
+                return
+            }
+            let gen = generacion
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard let self, self.activo, self.generacion == gen else { return }
+                self.nuevaTarea()
+            }
+        } else {
+            nuevaTarea()
         }
     }
 }
