@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var burbuja: PanelFlotante!
     var item: NSStatusItem!
     var itemServidores: NSMenuItem!
+    var itemVentana: NSMenuItem!
     var itemDictar: NSMenuItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -24,6 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Atajos.registrar(tecla: kVK_ANSI_D, modificadores: cmdKey | shiftKey) { [weak self] in self?.modelo.alternar() }
         modelo.alGuardarNota = { [weak self] in self?.mostrarPanel() }
+        // Si está activado "Mostrar la ventana al grabar", se ve el texto mientras hablás.
+        modelo.alEmpezar = { [weak self] in
+            if UserDefaults.standard.object(forKey: "ventanaAlGrabar") as? Bool ?? true { self?.mostrarPanel() }
+        }
         armarBurbuja()
     }
 
@@ -47,7 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.isMovableByWindowBackground = true
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.contentView = NSHostingView(rootView: PanelView(m: modelo, minimizar: { [weak self] in self?.panel.orderOut(nil) }))
+        let anfitrion = NSHostingView(rootView: PanelView(m: modelo, minimizar: { [weak self] in self?.panel.orderOut(nil) }))
+        // Para que el tamaño de la ventana lo decida quien la arrastra, no el contenido.
+        anfitrion.sizingOptions = []
+        p.contentView = anfitrion
+        p.contentMinSize = NSSize(width: 300, height: 260)
+        p.contentMaxSize = NSSize(width: 1400, height: 1600)
         p.setFrameAutosaveName("PanelDimelo")
         if !p.setFrameUsingName("PanelDimelo"), let pantalla = NSScreen.main {
             let f = pantalla.visibleFrame
@@ -102,6 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         itemDictar = menu.addItem(withTitle: "Grabar  (⌘⇧D)", action: #selector(dictar), keyEquivalent: "")
         menu.addItem(withTitle: "Copiar todo", action: #selector(copiar), keyEquivalent: "")
         menu.addItem(withTitle: "Mostrar u ocultar la lista", action: #selector(panelMenu), keyEquivalent: "")
+        itemVentana = menu.addItem(withTitle: "Mostrar la ventana al grabar", action: #selector(ventanaAlGrabar), keyEquivalent: "")
+        itemVentana.state = (UserDefaults.standard.object(forKey: "ventanaAlGrabar") as? Bool ?? true) ? .on : .off
         menu.addItem(withTitle: "Vaciar historial…", action: #selector(vaciar), keyEquivalent: "")
         menu.addItem(.separator())
         itemServidores = menu.addItem(withTitle: "Usar servidores de Apple (más preciso)", action: #selector(servidores), keyEquivalent: "")
@@ -132,6 +144,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alerta.addButton(withTitle: "Borrar")
         NSApp.activate(ignoringOtherApps: true)
         if alerta.runModal() == .alertSecondButtonReturn { modelo.vaciar() }
+    }
+    @objc private func ventanaAlGrabar() {
+        let ahora = UserDefaults.standard.object(forKey: "ventanaAlGrabar") as? Bool ?? true
+        UserDefaults.standard.set(!ahora, forKey: "ventanaAlGrabar")
+        itemVentana.state = ahora ? .off : .on
     }
     @objc private func servidores() {
         modelo.usarServidoresDeApple.toggle()

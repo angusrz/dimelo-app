@@ -26,8 +26,8 @@ struct PanelView: View {
             Spacer()
             Button(m.grabando ? "Parar" : "Grabar") { m.alternar() }
             Text("⌘⇧D").font(.system(size: 11)).foregroundStyle(.secondary)
-            Button { minimizar() } label: { Image(systemName: "minus") }
-                .help("Minimizar: queda solo el botón flotante")
+            Button { minimizar() } label: { Label("Minimizar", systemImage: "minus") }
+                .help("Esconde la ventana. La app sigue abierta y el botón flotante sigue escuchando.")
         }
         .padding(12)
     }

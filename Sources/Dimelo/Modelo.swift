@@ -17,12 +17,16 @@ final class Modelo {
     var copiado = false
 
     var usarServidoresDeApple: Bool {
-        get { UserDefaults.standard.bool(forKey: "servidoresApple") }
+        // Por defecto usa los servidores de Apple: es bastante más preciso que el reconocimiento dentro de la Mac.
+        get { UserDefaults.standard.object(forKey: "servidoresApple") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "servidoresApple"); dictado.usarServidoresDeApple = newValue }
     }
 
     /// Lo llama la app para actualizar el ícono de la barra de menú.
     @ObservationIgnored var alCambiarEstado: (() -> Void)?
+
+    /// Se llama al empezar a grabar (la app muestra la ventana con el texto en vivo si así se eligió).
+    @ObservationIgnored var alEmpezar: (() -> Void)?
 
     /// Se llama cuando una grabación termina y queda guardada.
     @ObservationIgnored var alGuardarNota: (() -> Void)?
@@ -33,7 +37,7 @@ final class Modelo {
     init() {
         cargar()
         recuperarBorrador()
-        dictado.usarServidoresDeApple = UserDefaults.standard.bool(forKey: "servidoresApple")
+        dictado.usarServidoresDeApple = usarServidoresDeApple
         dictado.alParcial = { [weak self] t in self?.actualizarParcial(t) }
         dictado.alTramo = { [weak self] t in self?.agregarTramo(t) }
         dictado.alTerminar = { [weak self] in self?.terminarNota() }
@@ -58,6 +62,7 @@ final class Modelo {
         dictado.cerrarPendiente()
         notaActual = nil
         grabando = true
+        alEmpezar?()
         alCambiarEstado?()
         NSSound(named: "Tink")?.play()
         Task { await dictado.iniciar() }
