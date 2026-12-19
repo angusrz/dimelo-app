@@ -168,10 +168,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func actualizarIcono() {
         let nombre = modelo.grabando ? "mic.fill" : "mic"
-        let img = NSImage(systemSymbolName: nombre, accessibilityDescription: "Dímelo")
+        var img = NSImage(systemSymbolName: nombre, accessibilityDescription: "Dímelo")
+        if modelo.grabando {
+            // El color va en el símbolo: el tinte del botón no se aplica a una imagen que no es plantilla.
+            img = img?.withSymbolConfiguration(.init(paletteColors: [.systemRed]))
+        }
         img?.isTemplate = !modelo.grabando
         item.button?.image = img
-        item.button?.contentTintColor = modelo.grabando ? .systemRed : nil
         itemDictar?.title = modelo.grabando ? "Parar  (⌘⇧D)" : "Grabar  (⌘⇧D)"
     }
 
