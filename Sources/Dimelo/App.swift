@@ -49,9 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         itemVentana.state = ventanaAlGrabar ? .on : .off
     }
 
-    // Minimizar o cerrar la ventana deja de escuchar.
-    func windowWillMiniaturize(_ notification: Notification) { modelo.parar(abrir: false) }
-    func windowWillClose(_ notification: Notification) { modelo.parar(abrir: false) }
+    // Minimizar o cerrar la ventana solo la esconde: si estás grabando, sigue grabando.
+    // Para parar: el botón Parar, ⌘⇧D, el botón flotante o el menú. El ícono de la barra de menú se pone rojo mientras graba.
 
     func applicationWillTerminate(_ notification: Notification) {
         modelo.parar()

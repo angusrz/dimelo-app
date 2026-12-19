@@ -27,7 +27,7 @@ struct PanelView: View {
             Button(m.grabando ? "Parar" : "Grabar") { m.alternar() }
             Text("⌘⇧D").font(.system(size: 11)).foregroundStyle(.secondary)
             Button { minimizar() } label: { Label("Minimizar", systemImage: "minus") }
-                .help("Deja de escuchar y va al Dock")
+                .help("Esconde la ventana. Si estás grabando, sigue grabando.")
         }
         .padding(12)
     }
