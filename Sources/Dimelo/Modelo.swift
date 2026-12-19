@@ -24,13 +24,15 @@ final class Modelo {
     @ObservationIgnored var alCambiarEstado: (() -> Void)?
 
     @ObservationIgnored private let dictado = Dictado()
-    @ObservationIgnored private var acumulado: [String] = []
+    @ObservationIgnored private var notaActual: UUID?
+    /// Se llama al apretar parar (la app abre el panel con lo dictado).
+    @ObservationIgnored var alDetener: (() -> Void)?
 
     init() {
         cargar()
         dictado.usarServidoresDeApple = UserDefaults.standard.bool(forKey: "servidoresApple")
         dictado.alParcial = { [weak self] t in self?.parcial = t }
-        dictado.alTramo = { [weak self] t in self?.acumulado.append(t) }
+        dictado.alTramo = { [weak self] t in self?.agregarTramo(t) }
         dictado.alTerminar = { [weak self] in self?.terminarNota() }
         dictado.alError = { [weak self] m in
             self?.aviso = m
@@ -49,7 +51,7 @@ final class Modelo {
         guard !grabando else { return }
         aviso = ""
         copiado = false
-        acumulado = []
+        notaActual = nil
         grabando = true
         alCambiarEstado?()
         NSSound(named: "Tink")?.play()
@@ -62,13 +64,24 @@ final class Modelo {
         alCambiarEstado?()
         NSSound(named: "Pop")?.play()
         dictado.parar()
+        alDetener?()
+    }
+
+    /// Cada tramo se guarda apenas llega: una pausa larga no hace perder nada.
+    /// Mientras dictás, los tramos se suman a la misma nota.
+    private func agregarTramo(_ texto: String) {
+        if let id = notaActual, let i = notas.firstIndex(where: { $0.id == id }) {
+            notas[i].texto += " " + texto
+        } else {
+            let n = Nota(texto: texto)
+            notas.append(n)
+            notaActual = n.id
+        }
     }
 
     private func terminarNota() {
-        let texto = acumulado.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-        acumulado = []
+        notaActual = nil
         parcial = ""
-        if !texto.isEmpty { notas.append(Nota(texto: texto)) }
     }
 
     // MARK: - Lista

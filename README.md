@@ -2,9 +2,7 @@
 
 App de Mac (barra de menú) para dictar por voz en cualquier ventana y juntar lo dictado en una lista numerada, lista para pegar en Claude Code.
 
-- **⌃⌥D**: empezar / parar de dictar (cada vez que parás queda una nota).
-- **⌃⌥C**: copiar todo formateado.
-- **⌃⌥M**: mostrar / ocultar el panel flotante.
+- **⌘⇧D** o tocar el botón del micrófono: empezar / parar de dictar (cada vez que parás queda una nota).
 
 Instalar: `./build.sh --instalar` (necesita las Command Line Tools). La primera vez pide permiso de micrófono y de reconocimiento de voz.
 

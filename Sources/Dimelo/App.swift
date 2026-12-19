@@ -11,26 +11,23 @@ final class PanelFlotante: NSPanel {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let modelo = Modelo()
     var panel: PanelFlotante!
+    var burbuja: NSPanel!
     var item: NSStatusItem!
     var itemServidores: NSMenuItem!
     var itemDictar: NSMenuItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         armarPanel()
+        armarBurbuja()
         armarMenu()
+        modelo.alDetener = { [weak self] in self?.mostrarPanel() }
         modelo.alCambiarEstado = { [weak self] in self?.actualizarIcono() }
         actualizarIcono()
 
-        let mods = controlKey | optionKey
-        Atajos.registrar(tecla: kVK_ANSI_D, modificadores: mods) { [weak self] in
-            guard let self else { return }
-            if !self.panel.isVisible { self.mostrarPanel() }
-            self.modelo.alternar()
+        // ⌘⇧D: empezar / parar de dictar, desde cualquier app.
+        Atajos.registrar(tecla: kVK_ANSI_D, modificadores: cmdKey | shiftKey) { [weak self] in
+            self?.modelo.alternar()
         }
-        Atajos.registrar(tecla: kVK_ANSI_C, modificadores: mods) { [weak self] in self?.modelo.copiarTodo() }
-        Atajos.registrar(tecla: kVK_ANSI_M, modificadores: mods) { [weak self] in self?.alternarPanel() }
-
-        mostrarPanel()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -53,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.isMovableByWindowBackground = true
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.contentView = NSHostingView(rootView: PanelView(m: modelo))
+        p.contentView = NSHostingView(rootView: PanelView(m: modelo, alMinimizar: { [weak self] in self?.panel.orderOut(nil) }))
         p.setFrameAutosaveName("PanelDimelo")
         if !p.setFrameUsingName("PanelDimelo"), let pantalla = NSScreen.main {
             let f = pantalla.visibleFrame
@@ -62,7 +59,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel = p
     }
 
-    func mostrarPanel() { panel.orderFrontRegardless() }
+    private func armarBurbuja() {
+        let b = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 80, height: 80),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
+        b.isFloatingPanel = true
+        b.level = .floating
+        b.backgroundColor = .clear
+        b.isOpaque = false
+        b.hasShadow = false
+        b.hidesOnDeactivate = false
+        b.isMovableByWindowBackground = true
+        b.isReleasedWhenClosed = false
+        b.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let vista = NSHostingView(rootView: BurbujaView(m: modelo, alToque: { [weak self] in self?.modelo.alternar() }))
+        vista.frame = NSRect(x: 0, y: 0, width: 80, height: 80)
+        b.contentView = vista
+        b.setFrameAutosaveName("BurbujaDimelo")
+        if !b.setFrameUsingName("BurbujaDimelo"), let pantalla = NSScreen.main {
+            let f = pantalla.visibleFrame
+            b.setFrameOrigin(NSPoint(x: f.maxX - 100, y: f.minY + 40))
+        }
+        b.orderFrontRegardless()
+        burbuja = b
+    }
+
+    func mostrarPanel() {
+        // El panel se abre al lado de la burbuja si todavía no se movió de lugar.
+        panel.orderFrontRegardless()
+    }
 
     func alternarPanel() {
         panel.isVisible ? panel.orderOut(nil) : mostrarPanel()
@@ -73,9 +99,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func armarMenu() {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
-        itemDictar = menu.addItem(withTitle: "Dictar  (⌃⌥D)", action: #selector(dictar), keyEquivalent: "")
-        menu.addItem(withTitle: "Copiar todo  (⌃⌥C)", action: #selector(copiar), keyEquivalent: "")
-        menu.addItem(withTitle: "Mostrar u ocultar panel  (⌃⌥M)", action: #selector(panelMenu), keyEquivalent: "")
+        itemDictar = menu.addItem(withTitle: "Dictar  (⌘⇧D)", action: #selector(dictar), keyEquivalent: "")
+        menu.addItem(withTitle: "Copiar todo", action: #selector(copiar), keyEquivalent: "")
+        menu.addItem(withTitle: "Mostrar u ocultar notas", action: #selector(panelMenu), keyEquivalent: "")
         menu.addItem(withTitle: "Vaciar lista", action: #selector(vaciar), keyEquivalent: "")
         menu.addItem(.separator())
         itemServidores = menu.addItem(withTitle: "Usar servidores de Apple (más preciso)", action: #selector(servidores), keyEquivalent: "")
@@ -92,10 +118,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         img?.isTemplate = !modelo.grabando
         item.button?.image = img
         item.button?.contentTintColor = modelo.grabando ? .systemRed : nil
-        itemDictar?.title = modelo.grabando ? "Parar  (⌃⌥D)" : "Dictar  (⌃⌥D)"
+        itemDictar?.title = modelo.grabando ? "Parar  (⌘⇧D)" : "Dictar  (⌘⇧D)"
     }
 
-    @objc private func dictar() { mostrarPanel(); modelo.alternar() }
+    @objc private func dictar() { modelo.alternar() }
     @objc private func copiar() { modelo.copiarTodo() }
     @objc private func panelMenu() { alternarPanel() }
     @objc private func vaciar() { modelo.vaciar() }

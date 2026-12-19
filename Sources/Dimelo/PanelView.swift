@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PanelView: View {
     @Bindable var m: Modelo
+    var alMinimizar: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,8 +24,10 @@ struct PanelView: View {
                 .font(.system(size: 13, weight: .semibold))
             Spacer()
             Button(m.grabando ? "Parar" : "Dictar") { m.alternar() }
-                .keyboardShortcut(.defaultAction)
-            Text("⌃⌥D").font(.system(size: 11)).foregroundStyle(.secondary)
+            Button { alMinimizar() } label: {
+                Image(systemName: "minus").font(.system(size: 11, weight: .bold))
+            }
+            .help("Minimizar (queda el botón del micrófono)")
         }
         .padding(12)
     }
@@ -34,7 +37,7 @@ struct PanelView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if m.notas.isEmpty && m.parcial.isEmpty {
-                        Text("Apretá ⌃⌥D desde cualquier ventana y empezá a hablar. Cada vez que parás, queda una nota. Después copiás todo y lo pegás en Claude Code.")
+                        Text("Tocá el botón del micrófono (o ⌘⇧D) desde cualquier ventana y empezá a hablar. Cuando lo tocás de nuevo, se frena y queda tu nota acá. Después copiás todo y lo pegás en Claude Code.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
@@ -84,7 +87,7 @@ struct PanelView: View {
                 Text(m.aviso).font(.system(size: 11)).foregroundStyle(.red)
             }
             HStack {
-                Button(m.copiado ? "¡Copiado!" : "Copiar todo  ⌃⌥C") { m.copiarTodo() }
+                Button(m.copiado ? "¡Copiado!" : "Copiar todo") { m.copiarTodo() }
                     .buttonStyle(.borderedProminent)
                 Spacer()
                 Button("Vaciar") { m.vaciar() }

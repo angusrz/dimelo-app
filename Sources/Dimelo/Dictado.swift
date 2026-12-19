@@ -165,7 +165,9 @@ final class Dictado {
             alParcial?(t)
         }
         guard fin || error != nil else { return }
-        cerrarTramo(texto: texto ?? ultimoTexto)
+        // Después de un silencio, Apple a veces manda un final vacío: en ese caso nos quedamos con lo último que escuchamos.
+        let final = (texto?.isEmpty == false) ? texto! : ultimoTexto
+        cerrarTramo(texto: final)
     }
 
     private func cerrarTramo(texto: String) {
