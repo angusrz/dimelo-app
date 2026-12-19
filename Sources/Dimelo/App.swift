@@ -15,8 +15,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var item: NSStatusItem!
     var itemServidores: NSMenuItem!
     var itemDictar: NSMenuItem!
-    var itemBurbuja: NSMenuItem!
-    var itemVentana: NSMenuItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         armarMenuPrincipal()
@@ -26,9 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             guard let self else { return }
             self.actualizarIcono()
             // Al grabar se ve la ventana con el texto en vivo (se puede apagar en el menú).
-            if self.modelo.grabando && self.ventanaAlGrabar { self.mostrarPanel() }
+            if self.modelo.grabando { self.mostrarPanel() }
         }
-        modelo.alCambiarBoton = { [weak self] in self?.actualizarBurbuja() }
         actualizarIcono()
 
         Atajos.registrar(tecla: kVK_ANSI_D, modificadores: cmdKey | shiftKey) { [weak self] in self?.modelo.alternar() }
@@ -45,8 +42,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         itemServidores.state = modelo.servidoresApple ? .on : .off
-        itemBurbuja.state = modelo.botonFlotante ? .on : .off
-        itemVentana.state = ventanaAlGrabar ? .on : .off
     }
 
     // Minimizar o cerrar la ventana solo la esconde: si estás grabando, sigue grabando.
@@ -86,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        let contenido = NSHostingView(rootView: PanelView(m: modelo, minimizar: { [weak self] in self?.panel.miniaturize(nil) }))
+        let contenido = NSHostingView(rootView: PanelView(m: modelo))
         contenido.sizingOptions = []   // que el contenido no fije el tamaño de la ventana
         p.contentView = contenido
         p.contentMinSize = NSSize(width: 320, height: 300)
@@ -99,14 +94,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel = p
     }
 
+    /// El micrófono flotante se ve solo cuando la ventana del texto está escondida o minimizada.
     private func actualizarBurbuja() {
-        itemBurbuja?.state = modelo.botonFlotante ? .on : .off
-        modelo.botonFlotante ? burbuja.orderFrontRegardless() : burbuja.orderOut(nil)
+        let ventanaVisible = panel.isVisible && !panel.isMiniaturized
+        ventanaVisible ? burbuja.orderOut(nil) : burbuja.orderFrontRegardless()
     }
+
+    func windowWillClose(_ notification: Notification) { DispatchQueue.main.async { self.actualizarBurbuja() } }
+    func windowDidMiniaturize(_ notification: Notification) { actualizarBurbuja() }
+    func windowDidDeminiaturize(_ notification: Notification) { actualizarBurbuja() }
 
     func mostrarPanel() {
         if panel.isMiniaturized { panel.deminiaturize(nil) }
         panel.orderFrontRegardless()
+        actualizarBurbuja()
     }
 
     func alternarPanel() {
@@ -154,8 +155,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(withTitle: "Copiar todo", action: #selector(copiar), keyEquivalent: "")
         menu.addItem(withTitle: "Mostrar u ocultar la lista", action: #selector(panelMenu), keyEquivalent: "")
         menu.addItem(withTitle: "Vaciar historial…", action: #selector(vaciar), keyEquivalent: "")
-        itemBurbuja = menu.addItem(withTitle: "Botón flotante", action: #selector(boton), keyEquivalent: "")
-        itemVentana = menu.addItem(withTitle: "Mostrar la ventana al grabar", action: #selector(alternarVentanaAlGrabar), keyEquivalent: "")
         menu.addItem(.separator())
         itemServidores = menu.addItem(withTitle: "Usar servidores de Apple (más preciso)", action: #selector(servidores), keyEquivalent: "")
         itemServidores.state = modelo.servidoresApple ? .on : .off
@@ -179,11 +178,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func dictar() { modelo.alternar() }
-    private var ventanaAlGrabar: Bool {
-        UserDefaults.standard.object(forKey: "ventanaAlGrabar") as? Bool ?? true
-    }
-    @objc private func alternarVentanaAlGrabar() { UserDefaults.standard.set(!ventanaAlGrabar, forKey: "ventanaAlGrabar") }
-    @objc private func boton() { modelo.botonFlotante.toggle() }
     @objc private func copiar() { modelo.copiarTodo() }
     @objc private func panelMenu() { alternarPanel() }
     @objc private func vaciar() {

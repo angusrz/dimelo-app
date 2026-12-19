@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PanelView: View {
     @Bindable var m: Modelo
-    var minimizar: () -> Void = {}
     @State private var confirmarVaciado = false
 
     var body: some View {
@@ -26,8 +25,6 @@ struct PanelView: View {
             Spacer()
             Button(m.grabando ? "Parar" : "Grabar") { m.alternar() }
             Text("⌘⇧D").font(.system(size: 11)).foregroundStyle(.secondary)
-            Button { minimizar() } label: { Label("Minimizar", systemImage: "minus") }
-                .help("Esconde la ventana. Si estás grabando, sigue grabando.")
         }
         .padding(12)
     }
@@ -37,8 +34,8 @@ struct PanelView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if m.notas.isEmpty && m.parcial.isEmpty {
-                        Text("Tocá Grabar (o ⌘⇧D) y empezá a hablar. Volvé a tocarlo para parar. Cada grabación queda guardada acá.")
-                            .font(.system(size: 12))
+                        Text("Tocá Grabar (o ⌘⇧D) y empezá a hablar. Lo que dictes aparece acá.")
+                            .font(.system(size: 13))
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
                     }
@@ -56,7 +53,7 @@ struct PanelView: View {
                                 }
                                 TextField("", text: $nota.texto, axis: .vertical)
                                     .textFieldStyle(.plain)
-                                    .font(.system(size: 13))
+                                    .font(.system(size: 15))
                             }
                             Button { m.copiar(nota.texto) } label: {
                                 Image(systemName: "doc.on.doc").font(.system(size: 10))
@@ -75,7 +72,7 @@ struct PanelView: View {
                     }
                     if !m.parcial.isEmpty {
                         Text(m.parcial)
-                            .font(.system(size: 13))
+                            .font(.system(size: 15))
                             .foregroundStyle(.secondary)
                             .padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,9 +93,6 @@ struct PanelView: View {
 
     private var pie: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Mayor precisión (usa los servidores de Apple)", isOn: $m.servidoresApple)
-                .help("Se aplica desde la próxima grabación. Tu audio viaja a Apple.")
-            Toggle("Botón flotante", isOn: $m.botonFlotante)
             if !m.aviso.isEmpty {
                 Text(m.aviso).font(.system(size: 11)).foregroundStyle(.red)
             }
