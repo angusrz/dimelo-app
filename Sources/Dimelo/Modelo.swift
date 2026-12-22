@@ -15,6 +15,7 @@ final class Modelo {
     var grabando = false
     var aviso = ""
     var copiado = false
+    var afinando = 0   // transcripciones de Whisper en curso
     // Activado por defecto: es bastante más preciso que el reconocimiento dentro de la Mac.
     var servidoresApple = UserDefaults.standard.object(forKey: "servidoresApple") as? Bool ?? true {
         didSet { UserDefaults.standard.set(servidoresApple, forKey: "servidoresApple"); dictado.usarServidoresDeApple = servidoresApple }
@@ -92,10 +93,39 @@ final class Modelo {
 
     private func terminarNota() {
         let habiaNota = notaActual != nil
+        afinar(notaActual, audio: dictado.tomarAudio())
         notaActual = nil
         actualizarParcial("")
         if habiaNota && abrirAlGuardar { alGuardarNota?() }
         abrirAlGuardar = true
+    }
+
+    /// Reemplaza el texto en vivo de Apple por la transcripción de Whisper, que es más precisa.
+    /// Si algo falla, queda el texto de Apple.
+    private func afinar(_ id: UUID?, audio: URL?) {
+        guard let audio else { return }
+        // Sin texto de Apple probablemente fue silencio, y Whisper inventa frases sobre silencio.
+        guard let id, let clave = Whisper.clave,
+              let original = notas.first(where: { $0.id == id })?.texto else {
+            try? FileManager.default.removeItem(at: audio)
+            return
+        }
+        afinando += 1
+        Task {
+            defer {
+                afinando -= 1
+                try? FileManager.default.removeItem(at: audio)
+            }
+            do {
+                let texto = try await Whisper.transcribir(audio, clave: clave)
+                // Si mientras tanto corregiste o borraste la nota, no la pisamos.
+                if !texto.isEmpty, let i = notas.firstIndex(where: { $0.id == id }), notas[i].texto == original {
+                    notas[i].texto = texto
+                }
+            } catch {
+                aviso = "Quedó el texto de Apple. \(error.localizedDescription)"
+            }
+        }
     }
 
     // MARK: - Lista
@@ -111,6 +141,7 @@ final class Modelo {
     }
 
     func copiarTodo() {
+        guard afinando == 0 else { aviso = "Esperá un segundo: estoy afinando el texto."; return }
         let texto = textoParaCopiar
         guard !texto.isEmpty else { aviso = "No hay nada para copiar todavía."; return }
         copiar(texto)

@@ -77,7 +77,7 @@ struct PanelView: View {
             .buttonStyle(.plain)
             .help("Grabar o parar (⌘⇧D)")
 
-            Text(m.aviso.isEmpty ? (m.grabando ? "Escuchando…" : "⌘⇧D") : m.aviso)
+            Text(m.aviso.isEmpty ? (m.grabando ? "Escuchando…" : m.afinando > 0 ? "Afinando el texto…" : "⌘⇧D") : m.aviso)
                 .font(.system(size: 11))
                 .foregroundStyle(m.aviso.isEmpty ? Color.secondary : Color.red)
                 .lineLimit(2)

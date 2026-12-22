@@ -9,3 +9,5 @@ App de Mac (barra de menú) para dictar por voz en cualquier ventana y juntar lo
 Instalar: `./build.sh --instalar` (necesita las Command Line Tools). La primera vez pide permiso de micrófono y de reconocimiento de voz.
 
 Por defecto usa los servidores de Apple (más preciso; el audio viaja a Apple). Se puede apagar en el menú de la barra.
+
+**Más precisión (opcional):** en el menú de la barra, "Clave de Groq (Whisper)…". Con una clave cargada, al parar cada grabación el audio se envía a Groq y `whisper-large-v3` reescribe el texto. Sin clave, o si falla, queda el texto de Apple.

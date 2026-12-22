@@ -6,11 +6,17 @@ final class Puente: @unchecked Sendable {
     private let lock = NSLock()
     private var pedido: SFSpeechAudioBufferRecognitionRequest?
 
+    private var archivo: AVAudioFile?
+
+    /// Mientras haya un archivo abierto, el audio del micrófono también se guarda ahí.
+    func grabar(en nuevo: AVAudioFile?) {
+        lock.lock(); archivo = nuevo; lock.unlock()
+    }
     func poner(_ p: SFSpeechAudioBufferRecognitionRequest?) {
         lock.lock(); pedido = p; lock.unlock()
     }
     func agregar(_ b: AVAudioPCMBuffer) {
-        lock.lock(); let p = pedido; lock.unlock()
+        lock.lock(); let p = pedido; try? archivo?.write(from: b); lock.unlock()
         p?.append(b)
     }
     func cerrarAudio() {
@@ -60,6 +66,7 @@ final class Dictado {
     private let engine = AVAudioEngine()
     private let puente = Puente()
     private var reconocedor: SFSpeechRecognizer?
+    private var audio: URL?
     private var tarea: SFSpeechRecognitionTask?
     private var activo = false
     private var esperandoFinal = false
@@ -89,6 +96,7 @@ final class Dictado {
         reconocedor = r
         activo = true
         fallosSeguidos = 0
+        if Whisper.clave != nil { empezarArchivo() }
         do {
             try Auxiliar.instalarMicrofono(engine, puente: puente)
         } catch {
@@ -110,6 +118,7 @@ final class Dictado {
         activo = false
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
+        puente.grabar(en: nil)   // cierra el archivo
         puente.cerrarAudio()
         esperandoFinal = true
         let gen = generacion
@@ -121,7 +130,29 @@ final class Dictado {
         }
     }
 
+    /// Entrega el audio de la última grabación (quien lo pide se encarga de borrarlo).
+    func tomarAudio() -> URL? {
+        defer { audio = nil }
+        return audio
+    }
+
     // MARK: - Interno
+
+    private func empezarArchivo() {
+        let formato = engine.inputNode.outputFormat(forBus: 0)
+        let destino = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dimelo-\(UUID().uuidString).m4a")
+        let ajustes: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: formato.sampleRate,
+            AVNumberOfChannelsKey: formato.channelCount,
+        ]
+        guard let archivo = try? AVAudioFile(forWriting: destino, settings: ajustes,
+                                             commonFormat: formato.commonFormat,
+                                             interleaved: formato.isInterleaved) else { return }
+        audio = destino
+        puente.grabar(en: archivo)
+    }
 
     private func permisos() async -> Bool {
         let voz = await withCheckedContinuation { (c: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in

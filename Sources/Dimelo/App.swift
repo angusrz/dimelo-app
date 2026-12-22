@@ -149,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(.separator())
         itemServidores = menu.addItem(withTitle: "Usar servidores de Apple (más preciso)", action: #selector(servidores), keyEquivalent: "")
         itemServidores.state = modelo.servidoresApple ? .on : .off
+        menu.addItem(withTitle: "Clave de Groq (Whisper)…", action: #selector(claveGroq), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Salir de Dímelo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
@@ -179,6 +180,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         alerta.addButton(withTitle: "Borrar")
         NSApp.activate(ignoringOtherApps: true)
         if alerta.runModal() == .alertSecondButtonReturn { modelo.vaciar() }
+    }
+    @objc private func claveGroq() {
+        let alerta = NSAlert()
+        alerta.messageText = "Clave de Groq (Whisper)"
+        alerta.informativeText = "Con una clave, al parar cada grabación el audio se envía a Groq y Whisper reescribe el texto. "
+            + "La clave queda en el Llavero de tu Mac."
+        let campo = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        campo.placeholderString = Whisper.clave == nil ? "gsk_…" : "Ya hay una clave guardada"
+        alerta.accessoryView = campo
+        alerta.addButton(withTitle: "Guardar")
+        alerta.addButton(withTitle: "Cancelar")
+        if Whisper.clave != nil { alerta.addButton(withTitle: "Quitar clave") }
+        alerta.window.initialFirstResponder = campo
+        NSApp.activate(ignoringOtherApps: true)
+        let respuesta = alerta.runModal()
+        if respuesta == .alertThirdButtonReturn { _ = Whisper.guardarClave(""); return }
+        // Guardar con el campo vacío no toca la clave que ya estaba.
+        guard respuesta == .alertFirstButtonReturn, !campo.stringValue.isEmpty else { return }
+        if !Whisper.guardarClave(campo.stringValue) {
+            let falla = NSAlert()
+            falla.messageText = "No pude guardar la clave en el Llavero."
+            falla.runModal()
+        }
     }
     @objc private func servidores() {
         modelo.servidoresApple.toggle()
