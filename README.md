@@ -1,6 +1,6 @@
 # Dímelo
 
-App de Mac (barra de menú) para dictar por voz en cualquier ventana y juntar lo dictado en una lista numerada, lista para pegar en Claude Code.
+App de Mac (barra de menú) para dictar por voz en cualquier ventana y juntar lo dictado en notas que se copian como texto limpio para pegar en Claude Code.
 
 - **Ventana**: casi todo es texto; abajo, el micrófono, copiar todo y borrar. Se agranda arrastrando bordes o esquinas.
 - **Micrófono flotante**: aparece cuando la ventana está minimizada o cerrada. Clic para grabar (se abre el texto) o parar; se arrastra; clic derecho abre el menú.

@@ -135,9 +135,7 @@ final class Modelo {
         let lineas = notas
             .map { $0.texto.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        guard !lineas.isEmpty else { return "" }
-        let numeradas = lineas.enumerated().map { "\($0.offset + 1). \($0.element)" }
-        return "Cambios que quiero hacer:\n\n" + numeradas.joined(separator: "\n")
+        return lineas.joined(separator: "\n\n")
     }
 
     func copiarTodo() {
